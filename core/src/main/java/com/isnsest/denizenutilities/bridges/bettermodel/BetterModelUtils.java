@@ -9,7 +9,10 @@ import kr.toxicity.model.api.bone.BoneRenderContext;
 import kr.toxicity.model.api.bone.RenderedBone;
 import kr.toxicity.model.api.bukkit.platform.BukkitAdapter;
 import kr.toxicity.model.api.data.renderer.RenderSource;
+import kr.toxicity.model.api.manager.ProfileManager;
 import kr.toxicity.model.api.profile.ModelProfile;
+import kr.toxicity.model.api.profile.ModelProfileInfo;
+import kr.toxicity.model.api.profile.ModelProfileSkin;
 import kr.toxicity.model.api.skin.SkinData;
 import kr.toxicity.model.api.tracker.Tracker;
 import kr.toxicity.model.api.util.TransformedItemStack;
@@ -19,6 +22,7 @@ import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 
 import java.lang.reflect.Field;
+import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
@@ -69,11 +73,12 @@ public class BetterModelUtils {
         if (object instanceof PlayerTag player) {
             uncompleted = ModelProfile.of(BukkitAdapter.adapt(player.getPlayerEntity())).asUncompleted();
         } else {
+            String input = object.toString().trim();
             try {
-                UUID uuid = UUID.fromString(object.toString());
-                uncompleted = ModelProfile.of(uuid);
-            } catch (Exception ignored) {
-                // Ignored.
+                uncompleted = ModelProfile.of(UUID.fromString(input));
+            } catch (IllegalArgumentException ignored) {
+                // Not a UUID, try a skin blob ("<texture>;<signature>" from PlayerTag.skin_blob).
+                uncompleted = fromSkinBlob(input);
             }
         }
 
@@ -86,6 +91,27 @@ public class BetterModelUtils {
                     Bukkit.getScheduler().runTask(DenizenUtilities.getInstance(), () -> changeSkinWithProfile(tracker, skin, bone));
                 });
             }
+        }
+    }
+
+    /**
+     * Builds a profile from a Denizen skin blob ("texture;signature", or just the raw texture value).
+     * The signature is not needed to render the skin, so only the texture part is used.
+     * @return the profile, or null if the blob cannot be parsed
+     */
+    public static @Nullable ModelProfile.Uncompleted fromSkinBlob(@NotNull String blob) {
+        String texture = blob.contains(";") ? blob.substring(0, blob.indexOf(';')) : blob;
+        texture = texture.trim();
+        if (texture.isEmpty()) {
+            return null;
+        }
+        try {
+            ModelProfileSkin skin = BetterModel.platform().manager(ProfileManager.class).skin(texture);
+            // Deterministic id so identical blobs share BetterModel's skin cache and different blobs never collide.
+            UUID id = UUID.nameUUIDFromBytes(texture.getBytes(StandardCharsets.UTF_8));
+            return ModelProfile.of(new ModelProfileInfo(id, null), skin).asUncompleted();
+        } catch (Exception e) {
+            return null; // Invalid base64 / JSON.
         }
     }
 

@@ -475,7 +475,7 @@ public class BMActiveModelTag implements ObjectTag, Adjustable {
         // @plugin denizen-utilities, BetterModel
         // @input ElementTag
         // @description
-        // Changes the skin of the active model to the player skin associated with the specified UUID or PlayerTag.
+        // Changes the skin of the active model to the skin given by a PlayerTag, a player UUID, or a skin blob (as returned by <@link tag PlayerTag.skin_blob>, 'texture;signature').
         // This is especially useful when working with limb models.
         // -->
         tagProcessor.registerMechanism("skin", false, ObjectTag.class, (object, _, input) ->
