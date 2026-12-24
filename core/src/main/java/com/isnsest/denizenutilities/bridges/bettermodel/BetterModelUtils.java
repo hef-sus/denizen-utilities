@@ -138,10 +138,20 @@ public class BetterModelUtils {
         Vector3f offset = current.offset();
         Vector3f scale = current.scale();
 
+        // Changing a bone's item resets the display's visibility, so remember whether it was hidden.
+        // Bones hidden only because they held air are left alone, so a new item can show them.
+        boolean[] invisible = {false};
+        bone.applyAtDisplay(_ -> true, display -> invisible[0] = display.invisible());
+        boolean keepHidden = invisible[0] && !current.isAir();
+
         bone.updateItem(context);
 
         TransformedItemStack updated = BetterModelUtils.getTransform(bone);
         updateBone(bone, _ -> new TransformedItemStack(position, offset, scale, updated.itemStack()));
+
+        if (keepHidden) {
+            bone.applyAtDisplay(_ -> true, display -> display.invisible(true));
+        }
     }
 
 }
